@@ -23,6 +23,12 @@ BLOCKED_RE = re.compile('\\b5\\.7\\.\\d+\\b|spamhaus|blocked|blacklist|block ?li
 
 def _dead_text(code, text):
     return 500 <= code < 600 and bool(DEAD_RE.search(text)) and (not BLOCKED_RE.search(text))
+CONTROL_DENIED_RE = re.compile('\\brecipient\\b[^\\n]{0,120}?\\b(denied|refused)\\b', re.I)
+
+def _control_refused(code, text):
+    if _dead_text(code, text):
+        return True
+    return code in (550, 553) and bool(CONTROL_DENIED_RE.search(text)) and (not BLOCKED_RE.search(text))
 
 def smtp_probe(addr, timeout=20):
     try:
@@ -105,7 +111,7 @@ def _probe(addr, timeout):
             if c1 in (250, 251):
                 if c2 in (250, 251):
                     return ('catch_all', line)
-                return ('exists' if _dead_text(c2, t2) else 'unknown', line)
+                return ('exists' if _control_refused(c2, t2) else 'unknown', line)
             if _dead_text(c1, t1):
                 return ('dead', line)
             return ('unknown', line)
